@@ -78,11 +78,40 @@ async function scrapeMailbox(page, archive) {
   await typeLikeHuman(page, "#username", USERNAME);
   await typeLikeHuman(page, "#password", PASSWORD);
 
-  await page.click("#login_btn");
+  // iPostal has changed its login markup; do not depend on the old #login_btn ID.
+  // Prefer the form's actual submit control, then fall back to submitting from
+  // the password field for layouts that expose no button.
+  const submitted = await page.evaluate(() => {
+    const password = document.querySelector('input[type="password"]');
+    const form = password?.form || password?.closest("form");
+    const candidates = [
+      ...(form ? Array.from(form.querySelectorAll('button, input[type="submit"]')) : []),
+      ...Array.from(document.querySelectorAll('button, input[type="submit"]')),
+    ];
+    const submit = candidates.find((el) => {
+      const text = `${el.innerText || ""} ${el.value || ""} ${el.getAttribute("aria-label") || ""}`;
+      return !el.disabled && /log\s*in|sign\s*in|continue/i.test(text);
+    }) || candidates.find((el) => !el.disabled);
 
-  // Wait for navigation from my.ipostal1.com/login to portal.ipostal1.com
+    if (submit) {
+      submit.click();
+      return "click";
+    }
+    if (form) {
+      form.requestSubmit();
+      return "requestSubmit";
+    }
+    return "enter";
+  });
+  if (submitted === "enter") {
+    await page.focus('input[type="password"]');
+    await page.keyboard.press("Enter");
+  }
+
+  // The portal hostname has varied across iPostal deployments. Wait for the
+  // login route to be left, then report a useful error if authentication failed.
   await page.waitForFunction(() => {
-    return window.location.hostname.includes("portal.ipostal1.com");
+    return !window.location.pathname.toLowerCase().includes("login");
   }, { timeout: 30000 });
 
   console.log("Mailbox loaded —", page.url());
