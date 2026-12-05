@@ -6,8 +6,7 @@ COPY package*.json ./
 
 RUN npm install
 
-COPY . .
-
+# System deps go before the source copy so code edits do not invalidate them.
 RUN apt-get update && apt-get install -y \
   chromium \
   fonts-liberation \
@@ -20,8 +19,18 @@ RUN apt-get update && apt-get install -y \
   libxdamage1 \
   libxrandr2 \
   xdg-utils \
-  libgbm1
+  libgbm1 \
+  xvfb \
+  xauth
 
 ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
+ENV HEADLESS=false
+ENV BROWSER_PROFILE_DIR=/data/profile
 
-CMD ["npm", "start"]
+RUN mkdir -p /data/profile
+
+COPY . .
+
+# Cloudflare on my.ipostal1.com only clears for a real, headful browser, so run
+# Chromium inside a virtual display instead of headless.
+CMD ["sh", "start.sh"]
