@@ -1,0 +1,20 @@
+services:
+  ipostal-scraper:
+    build: .
+    container_name: ipostal-scraper
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      MAILBOX_URL: "https://my.ipostal1.com/mailbox/3001704"
+      HEADLESS: "false"
+      BROWSER_PROFILE_DIR: "/data/profile"
+    volumes:
+      - ./profile:/data/profile
+    ports:
+      - "127.0.0.1:8091:8080"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

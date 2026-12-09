@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "start": "node server.js",
+    "test": "node --test",
     "stage": "node index_STAGING.js"
   },
   "author": "",
